@@ -1,0 +1,62 @@
+name: nclone
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: nclone-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nclone}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nclone}
+      POSTGRES_DB: ${POSTGRES_DB:-nclone}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nclone} -d ${POSTGRES_DB:-nclone}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    container_name: nclone-api
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      DEBUG: "false"
+      SECRET_KEY: ${SECRET_KEY:-cambia-esta-clave-en-produccion}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-nclone}:${POSTGRES_PASSWORD:-nclone}@db:5432/${POSTGRES_DB:-nclone}
+      BACKEND_CORS_ORIGINS: http://localhost:8080,http://localhost:5173
+      MEDIA_DIR: /app/media
+      AUTO_CREATE_TABLES: "false"
+      SEED_ON_START: ${SEED_ON_START:-true}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@nclone.dev}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin1234!}
+      SEED_DEMO_EMAIL: ${SEED_DEMO_EMAIL:-demo@nclone.dev}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-Demo1234!}
+    volumes:
+      - ./backend/media:/app/media
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api/v1
+    container_name: nclone-web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_started
+
+volumes:
+  pgdata:

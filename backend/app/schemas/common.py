@@ -1,0 +1,24 @@
+"""Esquemas base y respuestas genéricas."""
+
+from typing import Generic, TypeVar
+
+from pydantic import BaseModel, ConfigDict
+
+T = TypeVar("T")
+
+
+class ORMModel(BaseModel):
+    """Base para esquemas que se construyen desde modelos de SQLAlchemy."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class Message(BaseModel):
+    detail: str
+
+
+class Page(BaseModel, Generic[T]):
+    items: list[T]
+    total: int
+    page: int
+    page_size: int
